@@ -1,4 +1,4 @@
-const DATA_URL = "products.json";
+const DATA_URL = "../products.json";
 
 const MISC_CATEGORY = "Defect / Misc.";
 const MISC_CATEGORY_SLUG = "defect-misc";

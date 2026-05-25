@@ -10,6 +10,7 @@ from playwright.sync_api import sync_playwright
 
 BASE_URL = "https://www.danguitar.dk"
 OUTPUT_FILE = "products.json"
+META_FILE = "scrape-meta.json"
 
 visited_categories = set()
 products = {}
@@ -455,6 +456,20 @@ def main():
     print(f"Updated: {len(updated)}")
     print(f"Removed: {len(removed)}")
     print("Saved to products.json")
+
+    with open(META_FILE, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "last_scraped_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "source": BASE_URL,
+                "output_file": OUTPUT_FILE,
+                "total_products": len(products),
+                "total_categories_visited": len(visited_categories)
+            },
+            f,
+            ensure_ascii=False,
+            indent=2
+        )
 
 
 if __name__ == "__main__":
