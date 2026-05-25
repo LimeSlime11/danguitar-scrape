@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MusicDude Dynamic Prototype</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="announcement">
+    Vi har lige lanceret webshoppen - Gratis fragt ved køb over 999,- kr
+  </div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo" href="#/" aria-label="MusicDude start">
+        <span class="logo-mark">MD</span>
+        <span>
+          <strong>MusicDude</strong>
+          <small>HiFi · Musik · Værksted</small>
+        </span>
+      </a>
+
+      <button class="menu-button" id="menuButton" aria-expanded="false" aria-controls="mainMenu">
+        Menu
+      </button>
+
+      <form class="search-form" id="searchForm">
+        <input id="searchInput" type="search" placeholder="Søg produkter..." autocomplete="off" />
+      </form>
+
+      <a class="cart-link" href="#/cart">Indkøbskurv</a>
+    </div>
+
+    <nav class="main-nav" id="mainMenu">
+      <a href="#/">Start</a>
+      <a href="#/department/hi-fi">HI-FI</a>
+      <a href="#/department/musikinstrumenter">Musikinstrumenter</a>
+      <a href="#/department/pa-lydudstyr">PA & Lydudstyr</a>
+      <a href="#/department/brugt">Brugt</a>
+      <a href="#/products">Alle produkter</a>
+      <a href="#/workshop">Værksted</a>
+    </nav>
+  </header>
+
+  <main id="app">
+    <section class="loading-card">Indlæser produkter...</section>
+  </main>
+
+  <footer class="site-footer">
+    <section class="newsletter">
+      <div>
+        <h2>Tilmeld dig vores nyhedsbrev</h2>
+        <p>Få gode tilbud og nyheder tilsendt.</p>
+      </div>
+
+      <form class="newsletter-form">
+        <input type="email" placeholder="E-mailadresse" />
+        <button type="button">Tilmeld</button>
+      </form>
+    </section>
+
+    <section class="footer-grid">
+      <div>
+        <h3>Find os her</h3>
+        <p>MusicDude, Ramsherred, Aabenraa, Danmark</p>
+        <p>Perlegade 51, Sønderborg</p>
+      </div>
+
+      <div>
+        <h3>Kontakt</h3>
+        <p>Telefon: 30 32 52 15</p>
+        <p><a href="#/contact">Kontakt os</a></p>
+      </div>
+
+      <div>
+        <h3>Åbningstid</h3>
+        <ul class="plain-list">
+          <li>Mandag: Lukket</li>
+          <li>Tirsdag-fredag: 11:00 - 17:00</li>
+          <li>Lørdag: 10:00 - 15:00</li>
+          <li>Søndag: Lukket</li>
+        </ul>
+      </div>
+
+      <div>
+        <h3>Info</h3>
+        <ul class="plain-list">
+          <li><a href="#/terms">Betingelser</a></li>
+          <li><a href="#/shipping">Fragt betingelser</a></li>
+          <li><a href="#/privacy">Fortrolighedspolitik</a></li>
+          <li><a href="#/cookies">Cookiepolitik</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <p class="copyright">© 2026 MusicDude — dynamic prototype</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
