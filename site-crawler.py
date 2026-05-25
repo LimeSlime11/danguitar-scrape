@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from urllib.parse import urljoin, urlparse, parse_qs
 
@@ -40,8 +41,14 @@ SELECTORS = {
 
 
 def normalize_url(url):
-    parsed = urlparse(url)
+    """
+    Normalize category URLs while preserving the page number.
 
+    Category pagination uses ?p=2, ?p=3, etc.
+    Other query params are ignored to avoid duplicate crawls.
+    """
+
+    parsed = urlparse(url)
     clean = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
 
     query = parse_qs(parsed.query)
@@ -51,9 +58,16 @@ def normalize_url(url):
 
     return clean
 
-def normalize_product_url(url):
-    parsed = urlparse(url)
 
+def normalize_product_url(url):
+    """
+    Normalize product URLs by removing query params.
+
+    DanGuitar uses ?c=... for color/variant choices.
+    Removing query params lets variants merge into one product.
+    """
+
+    parsed = urlparse(url)
     clean = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
 
     if clean.startswith("://"):
@@ -71,7 +85,84 @@ def get_html(page, url):
     return page.content()
 
 
+def extract_text(el):
+    """
+    Safe text extraction.
+
+    Returns empty string instead of crashing if the element is missing.
+    """
+
+    if not el:
+        return ""
+
+    return el.get_text(" ", strip=True)
+
+
+def extract_prices(card):
+    """
+    Extract normal/sale prices from a product card.
+
+    Returns:
+    {
+        "price": "1.299,00 DKK",
+        "old_price": "1.599,00 DKK",
+        "on_sale": True
+    }
+
+    If only one price is found, old_price stays empty and on_sale is false.
+    """
+
+    price_container = card.select_one(".price")
+
+    result = {
+        "price": "",
+        "old_price": "",
+        "on_sale": False
+    }
+
+    if not price_container:
+        return result
+
+    full_text = price_container.get_text(" ", strip=True)
+
+    # Danish price examples:
+    # 999,00 DKK
+    # 1.599,00 DKK
+    # 12.999,00 DKK
+    prices = re.findall(
+        r"\d{1,3}(?:\.\d{3})*,\d{2}\s*DKK",
+        full_text
+    )
+
+    # Remove duplicates while keeping order.
+    unique_prices = []
+
+    for price in prices:
+        if price not in unique_prices:
+            unique_prices.append(price)
+
+    if len(unique_prices) == 1:
+        result["price"] = unique_prices[0]
+
+    elif len(unique_prices) >= 2:
+        # On DanGuitar-style cards, old price is normally first,
+        # current sale price is normally last.
+        result["old_price"] = unique_prices[0]
+        result["price"] = unique_prices[-1]
+        result["on_sale"] = True
+
+    else:
+        # Fallback for unexpected layouts.
+        result["price"] = full_text
+
+    return result
+
+
 def discover_categories(page):
+    """
+    Scrape homepage navigation and return likely category URLs.
+    """
+
     html = get_html(page, BASE_URL)
     soup = BeautifulSoup(html, "html.parser")
 
@@ -88,7 +179,6 @@ def discover_categories(page):
         if not full.startswith(BASE_URL):
             continue
 
-        # crude category filtering
         if any(
             x in full.lower()
             for x in [
@@ -104,6 +194,14 @@ def discover_categories(page):
 
 
 def scrape_category(page, url):
+    """
+    Scrape one category/listing page.
+
+    This does NOT visit every product page.
+    It only reads product cards from category pages, plus subcategories
+    and pagination links.
+    """
+
     url = normalize_url(url)
 
     if url in visited_categories:
@@ -120,26 +218,18 @@ def scrape_category(page, url):
     # Subcategories
     # ----------------------
 
-    for link in soup.select(
-        SELECTORS["subcategory_links"]
-    ):
+    for link in soup.select(SELECTORS["subcategory_links"]):
         href = link.get("href")
 
         if href:
-            scrape_category(
-                page,
-                urljoin(BASE_URL, href)
-            )
+            scrape_category(page, urljoin(BASE_URL, href))
 
     # ----------------------
     # Product cards
     # ----------------------
 
     for card in soup.select(".product"):
-
-        link_el = card.select_one(
-            "a.link[href]"
-        )
+        link_el = card.select_one("a.link[href]")
 
         if not link_el:
             continue
@@ -149,21 +239,16 @@ def scrape_category(page, url):
         if not href:
             continue
 
-        full_url = urljoin(
-            BASE_URL,
-            href
-        )
+        full_url = urljoin(BASE_URL, href)
+        normalized = normalize_product_url(full_url)
 
-        normalized = normalize_product_url(
-            full_url
-        )
-
-        # Create product entry
         if normalized not in products:
             products[normalized] = {
                 "url": normalized,
                 "name": "",
                 "price": "",
+                "old_price": "",
+                "on_sale": False,
                 "description": "",
                 "breadcrumbs": [url],
                 "images": [],
@@ -175,41 +260,25 @@ def scrape_category(page, url):
 
         # ----- name -----
 
-        name_el = card.select_one(
-            "h3.name"
-        )
+        name_el = card.select_one("h3.name")
 
         if name_el:
-            product["name"] = name_el.get_text(
-                " ",
-                strip=True
-            )
+            product["name"] = name_el.get_text(" ", strip=True)
 
-        # ----- price -----
+        # ----- price / sale price -----
 
-        price_el = card.select_one(".price")
+        price_data = extract_prices(card)
 
-        if price_el:
-            product["price"] = price_el.get_text(
-                " ",
-                strip=True
-            )
+        product["price"] = price_data["price"]
+        product["old_price"] = price_data["old_price"]
+        product["on_sale"] = price_data["on_sale"]
 
         # ----- description -----
 
-        desc_el = card.select_one(
-            ".description"
-        )
+        desc_el = card.select_one(".description")
 
         if desc_el:
-            product["description"] = (
-                desc_el.get_text(
-                    " ",
-                    strip=True
-                )
-            )
-
-        # ----- image -----
+            product["description"] = desc_el.get_text(" ", strip=True)
 
         # ----- image -----
 
@@ -226,7 +295,7 @@ def scrape_category(page, url):
             )
 
             if src:
-                # srcset can contain multiple images like:
+                # srcset can contain multiple images:
                 # image-small.jpg 320w, image-large.jpg 800w
                 # This picks the last/largest one.
                 if "," in src:
@@ -234,7 +303,7 @@ def scrape_category(page, url):
                 else:
                     src = src.strip().split(" ")[0]
 
-                # Ignore base64 placeholders
+                # Ignore lazyload base64 placeholders.
                 if not src.startswith("data:image"):
                     src = urljoin(BASE_URL, src)
 
@@ -244,10 +313,7 @@ def scrape_category(page, url):
         # ----- variants -----
 
         parsed = urlparse(full_url)
-
-        variant = parse_qs(
-            parsed.query
-        ).get("c", [None])[0]
+        variant = parse_qs(parsed.query).get("c", [None])[0]
 
         if variant:
             existing = {
@@ -263,68 +329,55 @@ def scrape_category(page, url):
                     }
                 )
 
+    # ----------------------
+    # Pagination
+    # ----------------------
+    # DanGuitar exposes all page links inside .dropdown__pages.
+    # This is safer than blindly clicking "next".
 
-        # ----------------------
-        # Pagination
-        # ----------------------
+    page_links = []
 
-        page_links = []
+    for a in soup.select(".dropdown__pages a[href]"):
+        href = a.get("href")
 
-        for a in soup.select(".dropdown__pages a[href]"):
+        if not href:
+            continue
 
-            href = a.get("href")
+        full = urljoin(BASE_URL, href)
+        normalized = normalize_url(full)
 
-            if not href:
-                continue
+        if normalized not in page_links:
+            page_links.append(normalized)
 
-            full = urljoin(BASE_URL, href)
-
-            normalized = normalize_url(full)
-
-            if normalized not in page_links:
-                page_links.append(normalized)
-
-                # scrape all discovered pages
-                for page_url in page_links:
-
-                    if page_url not in visited_categories:
-
-                        scrape_category(
-                            page,
-                            page_url
-                        )
-
-
-def extract_text(el):
-    if not el:
-        return ""
-    return el.get_text(
-        " ",
-        strip=True
-    )
+    for page_url in page_links:
+        if page_url not in visited_categories:
+            scrape_category(page, page_url)
 
 
 def load_previous():
     """
-    Loads previous products.json
-    Supports both old and new formats.
+    Load previous products.json if it exists.
+
+    Supports both old format:
+    [
+      {...}
+    ]
+
+    and new format:
+    {
+      "products": [...]
+    }
     """
 
     if not os.path.exists(OUTPUT_FILE):
         return {}
 
-    with open(
-        OUTPUT_FILE,
-        "r",
-        encoding="utf-8"
-    ) as f:
+    with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
         old = json.load(f)
 
-    # NEW FORMAT
     if isinstance(old, dict):
         product_list = old.get("products", [])
 
-    # OLD FORMAT
     elif isinstance(old, list):
         product_list = old
 
@@ -363,54 +416,32 @@ def main():
     old_products = load_previous()
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True
-        )
-
+        browser = p.chromium.launch(headless=True)
         page = browser.new_page()
 
-        categories = discover_categories(
-            page
-        )
+        categories = discover_categories(page)
 
-        print(
-            "Found categories:",
-            len(categories)
-        )
+        print("Found categories:", len(categories))
 
         for cat in categories:
-            scrape_category(
-                page,
-                cat
-            )
+            scrape_category(page, cat)
 
         browser.close()
 
-    added, updated, removed = diff_products(
-        old_products,
-        products
-    )
+    added, updated, removed = diff_products(old_products, products)
 
     output = {
-        "generated_at": time.strftime(
-            "%Y-%m-%d %H:%M:%S"
-        ),
+        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_products": len(products),
         "changes": {
             "added": added,
             "updated": updated,
             "removed": removed
         },
-        "products": list(
-            products.values()
-        )
+        "products": list(products.values())
     }
 
-    with open(
-        OUTPUT_FILE,
-        "w",
-        encoding="utf-8"
-    ) as f:
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(
             output,
             f,
@@ -419,21 +450,11 @@ def main():
         )
 
     print()
-    print(
-        f"Products: {len(products)}"
-    )
-    print(
-        f"Added: {len(added)}"
-    )
-    print(
-        f"Updated: {len(updated)}"
-    )
-    print(
-        f"Removed: {len(removed)}"
-    )
-    print(
-        "Saved to products.json"
-    )
+    print(f"Products: {len(products)}")
+    print(f"Added: {len(added)}")
+    print(f"Updated: {len(updated)}")
+    print(f"Removed: {len(removed)}")
+    print("Saved to products.json")
 
 
 if __name__ == "__main__":

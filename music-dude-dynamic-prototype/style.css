@@ -696,3 +696,60 @@ main {
     flex-direction: column;
   }
 }
+
+/* ==========================================
+   Sale / discount price display
+   ========================================== */
+
+.price-block {
+  display: grid;
+  gap: 2px;
+  align-items: start;
+}
+
+.old-price {
+  color: var(--muted);
+  text-decoration: line-through;
+  font-size: 13px;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.sale-price {
+  color: var(--accent);
+}
+
+.sale-badge {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: white;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.product-card--sale {
+  border-color: rgba(139, 29, 22, 0.34);
+}
+
+.detail-price {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+
+.detail-price .old-price {
+  font-size: 16px;
+}
+
+.detail-price .price {
+  font-size: 28px;
+}

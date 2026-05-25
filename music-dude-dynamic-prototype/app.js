@@ -8,7 +8,7 @@ const state = {
   products: [],
   categories: [],
   query: "",
-  sort: "name-asc"
+  sort: "name-asc",
 };
 
 const app = document.querySelector("#app");
@@ -18,12 +18,14 @@ const mainMenu = document.querySelector("#mainMenu");
 const menuButton = document.querySelector("#menuButton");
 
 function slugify(value) {
-  return String(value || "")
-    .toLowerCase()
-    .trim()
-    .replace(/https?:\/\/[^/]+/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "") || "uncategorized";
+  return (
+    String(value || "")
+      .toLowerCase()
+      .trim()
+      .replace(/https?:\/\/[^/]+/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "") || "uncategorized"
+  );
 }
 
 function escapeHtml(value) {
@@ -36,7 +38,9 @@ function escapeHtml(value) {
 }
 
 function isDefectProduct(product) {
-  const name = String(product.name || "").trim().toLowerCase();
+  const name = String(product.name || "")
+    .trim()
+    .toLowerCase();
 
   return (
     !name ||
@@ -53,7 +57,7 @@ function getProductId(product) {
 function getImage(product) {
   const images = Array.isArray(product.images) ? product.images : [];
 
-  return images.find(src => src && !src.startsWith("data:image")) || "";
+  return images.find((src) => src && !src.startsWith("data:image")) || "";
 }
 
 function prettyFromUrl(value) {
@@ -71,9 +75,7 @@ function getBestCategory(product) {
     return MISC_CATEGORY;
   }
 
-  const crumbs = Array.isArray(product.breadcrumbs)
-    ? product.breadcrumbs
-    : [];
+  const crumbs = Array.isArray(product.breadcrumbs) ? product.breadcrumbs : [];
 
   if (!crumbs.length) {
     return "Uncategorized";
@@ -87,14 +89,28 @@ function getDepartment(product) {
     product.name,
     product.description,
     product.url,
-    ...(Array.isArray(product.breadcrumbs) ? product.breadcrumbs : [])
-  ].join(" ").toLowerCase();
+    ...(Array.isArray(product.breadcrumbs) ? product.breadcrumbs : []),
+  ]
+    .join(" ")
+    .toLowerCase();
 
-  if (text.includes("hifi") || text.includes("hi-fi") || text.includes("pladespiller") || text.includes("højttaler") || text.includes("forstærker")) {
+  if (
+    text.includes("hifi") ||
+    text.includes("hi-fi") ||
+    text.includes("pladespiller") ||
+    text.includes("højttaler") ||
+    text.includes("forstærker")
+  ) {
     return "hi-fi";
   }
 
-  if (text.includes("pa") || text.includes("mikrofon") || text.includes("mixer") || text.includes("audio-interface") || text.includes("lydudstyr")) {
+  if (
+    text.includes("pa") ||
+    text.includes("mikrofon") ||
+    text.includes("mixer") ||
+    text.includes("audio-interface") ||
+    text.includes("lydudstyr")
+  ) {
     return "pa-lydudstyr";
   }
 
@@ -102,7 +118,15 @@ function getDepartment(product) {
     return "brugt";
   }
 
-  if (text.includes("guitar") || text.includes("bas") || text.includes("trommer") || text.includes("violin") || text.includes("keyboard") || text.includes("saxofon") || text.includes("fløjte")) {
+  if (
+    text.includes("guitar") ||
+    text.includes("bas") ||
+    text.includes("trommer") ||
+    text.includes("violin") ||
+    text.includes("keyboard") ||
+    text.includes("saxofon") ||
+    text.includes("fløjte")
+  ) {
     return "musikinstrumenter";
   }
 
@@ -112,9 +136,9 @@ function getDepartment(product) {
 function departmentTitle(slug) {
   const titles = {
     "hi-fi": "HI-FI",
-    "musikinstrumenter": "Musikinstrumenter",
+    musikinstrumenter: "Musikinstrumenter",
     "pa-lydudstyr": "PA & Lydudstyr",
-    "brugt": "Brugt"
+    brugt: "Brugt",
   };
 
   return titles[slug] || "Produkter";
@@ -126,6 +150,36 @@ function getCategorySlug(categoryName) {
   }
 
   return slugify(categoryName);
+}
+
+function getCurrentPrice(product) {
+  return product.price || "";
+}
+
+function getOldPrice(product) {
+  return product.old_price || "";
+}
+
+function isOnSale(product) {
+  return Boolean(product.on_sale && getOldPrice(product));
+}
+
+function priceHtml(product, { detail = false } = {}) {
+  const currentPrice = getCurrentPrice(product);
+  const oldPrice = getOldPrice(product);
+  const onSale = isOnSale(product);
+
+  return `
+    <span class="${detail ? "detail-price" : "price-block"}">
+      ${onSale ? `<span class="old-price">${escapeHtml(oldPrice)}</span>` : ""}
+
+      <span class="price ${onSale ? "sale-price" : ""}">
+        ${escapeHtml(currentPrice || "Kontakt os")}
+      </span>
+
+      ${onSale ? `<span class="sale-badge">Tilbud</span>` : ""}
+    </span>
+  `;
 }
 
 function parsePrice(price) {
@@ -144,23 +198,34 @@ function readRoute() {
 
   return {
     section: parts[0] || "home",
-    value: decodeURIComponent(parts.slice(1).join("/"))
+    value: decodeURIComponent(parts.slice(1).join("/")),
   };
 }
 
 function setActiveMainNav() {
   const route = readRoute();
 
-  document.querySelectorAll(".main-nav a").forEach(link => {
-    link.classList.toggle("active", link.getAttribute("href") === location.hash);
+  document.querySelectorAll(".main-nav a").forEach((link) => {
+    link.classList.toggle(
+      "active",
+      link.getAttribute("href") === location.hash,
+    );
   });
 
-  if (route.section === "products" || route.section === "category" || route.section === "product") {
-    document.querySelector('.main-nav a[href="#/products"]')?.classList.add("active");
+  if (
+    route.section === "products" ||
+    route.section === "category" ||
+    route.section === "product"
+  ) {
+    document
+      .querySelector('.main-nav a[href="#/products"]')
+      ?.classList.add("active");
   }
 
   if (route.section === "department") {
-    document.querySelector(`.main-nav a[href="#/department/${route.value}"]`)?.classList.add("active");
+    document
+      .querySelector(`.main-nav a[href="#/department/${route.value}"]`)
+      ?.classList.add("active");
   }
 }
 
@@ -175,19 +240,18 @@ function buildCategories() {
       map.set(slug, {
         name,
         slug,
-        count: 0
+        count: 0,
       });
     }
 
     map.get(slug).count++;
   }
 
-  state.categories = [...map.values()]
-    .sort((a, b) => {
-      if (a.slug === MISC_CATEGORY_SLUG) return 1;
-      if (b.slug === MISC_CATEGORY_SLUG) return -1;
-      return a.name.localeCompare(b.name);
-    });
+  state.categories = [...map.values()].sort((a, b) => {
+    if (a.slug === MISC_CATEGORY_SLUG) return 1;
+    if (b.slug === MISC_CATEGORY_SLUG) return -1;
+    return a.name.localeCompare(b.name);
+  });
 }
 
 function sortProducts(products) {
@@ -212,10 +276,14 @@ function sortProducts(products) {
   return list;
 }
 
-function filterProducts({ categorySlug = "", department = "", includeMisc = false } = {}) {
+function filterProducts({
+  categorySlug = "",
+  department = "",
+  includeMisc = false,
+} = {}) {
   const query = state.query.toLowerCase().trim();
 
-  return state.products.filter(product => {
+  return state.products.filter((product) => {
     const productCategorySlug = getCategorySlug(getBestCategory(product));
 
     if (
@@ -238,10 +306,14 @@ function filterProducts({ categorySlug = "", department = "", includeMisc = fals
     const searchText = [
       product.name,
       product.price,
+      product.old_price,
       product.description,
       product.url,
-      getBestCategory(product)
-    ].join(" ").toLowerCase();
+      getBestCategory(product),
+      product.on_sale ? "tilbud sale discount" : "",
+    ]
+      .join(" ")
+      .toLowerCase();
 
     return !query || searchText.includes(query);
   });
@@ -254,11 +326,15 @@ function categorySidebar(activeSlug = "") {
 
       <select class="category-select" id="categorySelect">
         <option value="">Alle produkter</option>
-        ${state.categories.map(category => `
+        ${state.categories
+          .map(
+            (category) => `
           <option value="${escapeHtml(category.slug)}" ${category.slug === activeSlug ? "selected" : ""}>
             ${escapeHtml(category.name)} (${category.count})
           </option>
-        `).join("")}
+        `,
+          )
+          .join("")}
       </select>
 
       <div class="category-list">
@@ -267,12 +343,16 @@ function categorySidebar(activeSlug = "") {
           <span>${filterProducts().length}</span>
         </a>
 
-        ${state.categories.map(category => `
+        ${state.categories
+          .map(
+            (category) => `
           <a href="#/category/${encodeURIComponent(category.slug)}" class="${category.slug === activeSlug ? "active" : ""}">
             <span>${escapeHtml(category.name)}</span>
             <span>${category.count}</span>
           </a>
-        `).join("")}
+        `,
+          )
+          .join("")}
       </div>
     </aside>
   `;
@@ -309,10 +389,13 @@ function bindSortSelect() {
 
 function productCard(product) {
   const image = getImage(product);
-  const variants = Array.isArray(product.variants) ? product.variants.length : 0;
+  const variants = Array.isArray(product.variants)
+    ? product.variants.length
+    : 0;
+  const onSale = isOnSale(product);
 
   return `
-    <a class="product-card" href="#/product/${encodeURIComponent(getProductId(product))}">
+    <a class="product-card ${onSale ? "product-card--sale" : ""}" href="#/product/${encodeURIComponent(getProductId(product))}">
       <div class="product-image">
         ${
           image
@@ -325,8 +408,15 @@ function productCard(product) {
         <h3>${escapeHtml(product.name || "Unnamed product")}</h3>
 
         <div class="price-row">
-          <span class="price">${escapeHtml(product.price || "Kontakt os")}</span>
-          ${variants ? `<span class="variant-note">Flere varianter</span>` : ""}
+          ${priceHtml(product)}
+
+          ${
+            onSale
+              ? ""
+              : variants
+                ? `<span class="variant-note">Flere varianter</span>`
+                : ""
+          }
         </div>
 
         <p class="description">${escapeHtml(product.description || "").slice(0, 130)}</p>
@@ -362,8 +452,11 @@ function section(title, products, link = "#/products") {
 
 function renderHome() {
   const all = sortProducts(filterProducts());
+  const saleProducts = all.filter(isOnSale);
   const hiFi = sortProducts(filterProducts({ department: "hi-fi" }));
-  const instruments = sortProducts(filterProducts({ department: "musikinstrumenter" }));
+  const instruments = sortProducts(
+    filterProducts({ department: "musikinstrumenter" }),
+  );
 
   app.innerHTML = `
     <section class="hero">
@@ -391,14 +484,25 @@ function renderHome() {
       </div>
     </section>
 
+    ${section("Tilbud", saleProducts, "#/products")}
     ${section("Nyheder", all, "#/products")}
     ${section("Udvalgte Lyd produkter", hiFi, "#/department/hi-fi")}
     ${section("Udvalgte Produkter", instruments.length ? instruments : all.slice(8), "#/department/musikinstrumenter")}
   `;
 }
 
-function renderListing({ title = "Alle produkter", categorySlug = "", department = "" } = {}) {
-  const products = sortProducts(filterProducts({ categorySlug, department, includeMisc: categorySlug === MISC_CATEGORY_SLUG }));
+function renderListing({
+  title = "Alle produkter",
+  categorySlug = "",
+  department = "",
+} = {}) {
+  const products = sortProducts(
+    filterProducts({
+      categorySlug,
+      department,
+      includeMisc: categorySlug === MISC_CATEGORY_SLUG,
+    }),
+  );
 
   app.innerHTML = `
     <section class="layout">
@@ -429,7 +533,9 @@ function renderListing({ title = "Alle produkter", categorySlug = "", department
 }
 
 function renderProduct(productId) {
-  const product = state.products.find(item => getProductId(item) === productId);
+  const product = state.products.find(
+    (item) => getProductId(item) === productId,
+  );
 
   if (!product) {
     app.innerHTML = `<div class="empty-card">Produktet blev ikke fundet. <a href="#/products">Tilbage til produkter</a></div>`;
@@ -442,7 +548,7 @@ function renderProduct(productId) {
   app.innerHTML = `
     <p><a class="secondary-button" href="#/products">← Tilbage til produkter</a></p>
 
-    <article class="product-detail">
+    <article class="product-detail ${isOnSale(product) ? "product-detail--sale" : ""}">
       <div class="detail-image">
         ${
           image
@@ -454,7 +560,7 @@ function renderProduct(productId) {
       <div class="detail-copy">
         <p class="eyebrow">${escapeHtml(getBestCategory(product))}</p>
         <h1>${escapeHtml(product.name || "Unnamed product")}</h1>
-        <p class="price">${escapeHtml(product.price || "Kontakt os")}</p>
+        ${priceHtml(product, { detail: true })}
         <p class="description">${escapeHtml(product.description || "Ingen beskrivelse registreret.")}</p>
 
         <div class="meta-grid">
@@ -469,7 +575,7 @@ function renderProduct(productId) {
             ? `
               <h2>Varianter</h2>
               <div class="pill-row">
-                ${variants.map(variant => `<span class="pill">${escapeHtml(variant.variant_id || "variant")}</span>`).join("")}
+                ${variants.map((variant) => `<span class="pill">${escapeHtml(variant.variant_id || "variant")}</span>`).join("")}
               </div>
             `
             : ""
@@ -483,37 +589,37 @@ function renderStaticPage(type) {
   const pages = {
     workshop: {
       title: "Værksted",
-      body: "Her kan der senere tilføjes information om reparation, service, setup af instrumenter og HiFi-værksted."
+      body: "Her kan der senere tilføjes information om reparation, service, setup af instrumenter og HiFi-værksted.",
     },
     cart: {
       title: "Indkøbskurv",
-      body: "Prototypekurven er tom. Her kan der senere kobles rigtig kurvlogik på."
+      body: "Prototypekurven er tom. Her kan der senere kobles rigtig kurvlogik på.",
     },
     contact: {
       title: "Kontakt os",
-      body: "Kontaktformular eller kontaktinformation kan tilføjes her."
+      body: "Kontaktformular eller kontaktinformation kan tilføjes her.",
     },
     terms: {
       title: "Betingelser",
-      body: "Handelsbetingelser kan tilføjes her."
+      body: "Handelsbetingelser kan tilføjes her.",
     },
     shipping: {
       title: "Fragt betingelser",
-      body: "Fragtinformation kan tilføjes her."
+      body: "Fragtinformation kan tilføjes her.",
     },
     privacy: {
       title: "Fortrolighedspolitik",
-      body: "Privatlivspolitik kan tilføjes her."
+      body: "Privatlivspolitik kan tilføjes her.",
     },
     cookies: {
       title: "Cookiepolitik",
-      body: "Cookieinformation kan tilføjes her."
-    }
+      body: "Cookieinformation kan tilføjes her.",
+    },
   };
 
   const page = pages[type] || {
     title: "Side",
-    body: "Denne side er en placeholder i prototypen."
+    body: "Denne side er en placeholder i prototypen.",
   };
 
   app.innerHTML = `
@@ -540,19 +646,22 @@ function render() {
   }
 
   if (route.section === "category") {
-    const category = state.categories.find(item => item.slug === route.value);
+    const category = state.categories.find((item) => item.slug === route.value);
+
     renderListing({
       title: category ? category.name : "Kategori",
-      categorySlug: route.value
+      categorySlug: route.value,
     });
+
     return;
   }
 
   if (route.section === "department") {
     renderListing({
       title: departmentTitle(route.value),
-      department: route.value
+      department: route.value,
     });
+
     return;
   }
 
@@ -598,7 +707,7 @@ async function loadCatalog() {
   }
 }
 
-searchForm.addEventListener("submit", event => {
+searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
   location.hash = "#/products";
 });
